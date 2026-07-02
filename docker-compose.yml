@@ -1,0 +1,46 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: kvm_connect
+      POSTGRES_USER: kvm
+      POSTGRES_PASSWORD: kvm
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kvm -d kvm_connect"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  server:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.server
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/kvm_connect
+      SPRING_DATASOURCE_USERNAME: kvm
+      SPRING_DATASOURCE_PASSWORD: kvm
+      KVM_DOWNLOAD_FOLDER: /data/downloads
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    volumes:
+      - server-downloads:/data/downloads
+
+  client:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.client
+    ports:
+      - "5173:80"
+    depends_on:
+      - server
+
+volumes:
+  postgres-data:
+  server-downloads:
